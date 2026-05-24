@@ -22,6 +22,8 @@ type SearchParams = {
   age?: string
   sort?: string
   page?: string
+  featured?: string
+  verified?: string
 }
 
 async function fetchListings(categorySlug: string, sp: SearchParams) {
@@ -30,11 +32,10 @@ async function fetchListings(categorySlug: string, sp: SearchParams) {
   let query = supabase
     .from('listings')
     .select(
-      `id, title, slug, price, is_negotiable, is_free,
+      `id, title, slug, seller_id, price, is_negotiable, is_free,
        photos, city, area, category, subcategory,
        condition, is_featured, featured_until,
-       views_count, published_at, created_at, whatsapp,
-       seller_profiles ( display_name, rating, subscription_tier )`,
+       views_count, published_at, created_at, whatsapp`,
       { count: 'exact' }
     )
     .eq('status', 'active')
@@ -46,8 +47,13 @@ async function fetchListings(categorySlug: string, sp: SearchParams) {
   if (sp.min) query = query.gte('price', Number(sp.min))
   if (sp.max) query = query.lte('price', Number(sp.max))
   if (sp.area) query = query.eq('area', sp.area)
+  if (sp.featured === 'true') query = query.eq('is_featured', true)
   if (sp.age === 'today') {
     query = query.gte('published_at', new Date(Date.now() - 86400000).toISOString())
+  } else if (sp.age === 'week') {
+    query = query.gte('published_at', new Date(Date.now() - 7 * 86400000).toISOString())
+  } else if (sp.age === 'month') {
+    query = query.gte('published_at', new Date(Date.now() - 30 * 86400000).toISOString())
   }
 
   const sort = sp.sort ?? 'newest'
@@ -64,6 +70,27 @@ async function fetchListings(categorySlug: string, sp: SearchParams) {
   const { data, count, error } = await query.range(offset, offset + PAGE_SIZE - 1)
   if (error) throw new Error(error.message)
   return { listings: (data ?? []) as unknown as ListingBrowse[], total: count ?? 0 }
+}
+
+async function fetchFeatured(categorySlug: string, sp: SearchParams): Promise<ListingBrowse[]> {
+  const supabase = await createClient()
+  let q = supabase
+    .from('listings')
+    .select(
+      `id, title, slug, seller_id, price, is_negotiable, is_free,
+       photos, city, area, category, subcategory,
+       condition, is_featured, featured_until,
+       views_count, published_at, created_at, whatsapp`
+    )
+    .eq('status', 'active')
+    .eq('category', categorySlug)
+    .eq('is_featured', true)
+    .gt('featured_until', new Date().toISOString())
+    .limit(6)
+
+  if (sp.city) q = q.eq('city', sp.city)
+  const { data } = await q
+  return (data ?? []) as unknown as ListingBrowse[]
 }
 
 function toListing(r: ListingBrowse): ListingCardData {
@@ -85,13 +112,6 @@ function toListing(r: ListingBrowse): ListingCardData {
     published_at: r.published_at,
     created_at: r.created_at,
     whatsapp: r.whatsapp,
-    seller_profiles: r.seller_profiles
-      ? {
-          display_name: r.seller_profiles.display_name,
-          rating: r.seller_profiles.rating,
-          subscription_tier: r.seller_profiles.subscription_tier,
-        }
-      : null,
   }
 }
 
@@ -133,8 +153,14 @@ export default async function CategoryPage({
   if (!catDef) notFound()
 
   const city = sp.city ?? 'Mumbai'
-  const { listings, total } = await fetchListings(slug, sp)
+
+  const [{ listings, total }, featured] = await Promise.all([
+    fetchListings(slug, sp),
+    fetchFeatured(slug, sp),
+  ])
+
   const listingData = listings.map(toListing)
+  const featuredData = featured.map(toListing)
 
   const relatedSearches = [
     `Used ${catDef.name} in ${city}`,
@@ -147,7 +173,7 @@ export default async function CategoryPage({
     <Suspense fallback={<ListingGridSkeleton />}>
       <MarketBrowseClient
         initialListings={listingData}
-        featuredListings={[]}
+        featuredListings={featuredData}
         total={total}
         city={city}
         categorySlug={slug}

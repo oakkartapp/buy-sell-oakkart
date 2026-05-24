@@ -39,11 +39,12 @@ export interface ListingWithSeller extends Listing {
   }
 }
 
-// Browse page listing (Supabase join result)
+// Browse page listing (Supabase join result — no seller join, listings.seller_id → users.id not → seller_profiles)
 export interface ListingBrowse {
   id: string
   title: string
   slug: string
+  seller_id: string
   price: number | null
   is_negotiable: boolean
   is_free: boolean
@@ -59,15 +60,10 @@ export interface ListingBrowse {
   published_at: string | null
   created_at: string
   whatsapp: string | null
-  seller_profiles: {
-    display_name: string | null
-    rating: number | null
-    subscription_tier: 'free' | 'basic' | 'pro'
-  } | null
 }
 
-// Listing detail page (full join with seller + user)
-export interface ListingDetail extends Omit<ListingBrowse, 'seller_profiles'> {
+// Listing detail page (listing + seller fetched separately)
+export interface ListingDetail extends ListingBrowse {
   description: string | null
   dynamic_fields: Record<string, string | number | boolean | null>
   seller_profiles: {

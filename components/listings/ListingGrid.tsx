@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import Link from 'next/link'
-import { Loader2, Package } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { ChevronLeft, ChevronRight, Loader2, Package } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import ListingCard, { ListingCardSkeleton, type ListingCardData } from './ListingCard'
 import InlineLeadForm from '@/components/leads/InlineLeadForm'
@@ -24,20 +25,34 @@ export default function ListingGrid({
   onLoadMore,
   className,
 }: ListingGridProps) {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const currentPage = Number(searchParams.get('page') ?? 1)
+  const totalPages = Math.ceil(total / PAGE_SIZE)
+  const startItem = (currentPage - 1) * PAGE_SIZE + 1
+  const endItem = Math.min(currentPage * PAGE_SIZE, total)
+
   const [listings, setListings] = useState<ListingCardData[]>(initialListings)
   const [loading, setLoading] = useState(false)
-  const [page, setPage] = useState(1)
+  const [clientPage, setClientPage] = useState(1)
 
   const loadMore = async () => {
     if (!onLoadMore || loading) return
     setLoading(true)
     try {
-      const next = await onLoadMore(page + 1)
+      const next = await onLoadMore(clientPage + 1)
       setListings((prev) => [...prev, ...next])
-      setPage((p) => p + 1)
+      setClientPage((p) => p + 1)
     } finally {
       setLoading(false)
     }
+  }
+
+  const goToPage = (n: number) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (n <= 1) params.delete('page')
+    else params.set('page', String(n))
+    router.push(`?${params.toString()}`, { scroll: true })
   }
 
   if (!listings.length) {
@@ -77,29 +92,35 @@ export default function ListingGrid({
     <div className={className}>
       <div className={cn(gridClass)}>
         {listings.map((listing, index) => (
-          <>
+          <Fragment key={listing.id}>
             <ListingCard
-              key={listing.id}
               listing={listing}
               className={view === 'list' ? 'col-span-1' : ''}
             />
             {/* Inline lead form every 8 listings */}
             {(index + 1) % 8 === 0 && (index + 1) < listings.length && (
-              <div key={`lead-${index}`} className="col-span-full">
+              <div className="col-span-full">
                 <InlineLeadForm />
               </div>
             )}
-          </>
+          </Fragment>
         ))}
       </div>
 
-      {/* Load More */}
+      {/* Pagination footer */}
       <div className="text-center mt-8 pb-8">
         <p className="text-sm text-gray-500 mb-4">
-          Showing <span className="font-semibold text-gray-900">{listings.length}</span> of{' '}
-          <span className="font-semibold text-gray-900">{total.toLocaleString('en-IN')}</span> listings
+          Showing{' '}
+          <span className="font-semibold text-gray-900">
+            {startItem.toLocaleString('en-IN')}–{endItem.toLocaleString('en-IN')}
+          </span>{' '}
+          of{' '}
+          <span className="font-semibold text-gray-900">{total.toLocaleString('en-IN')}</span>{' '}
+          listings
         </p>
-        {listings.length < total && onLoadMore && (
+
+        {/* Client-side load more — used when onLoadMore is wired up */}
+        {onLoadMore && listings.length < total && (
           <button
             onClick={loadMore}
             disabled={loading}
@@ -111,9 +132,34 @@ export default function ListingGrid({
                 Loading...
               </span>
             ) : (
-              `Show More Results (${total - listings.length} remaining)`
+              `Show More (${(total - listings.length).toLocaleString('en-IN')} remaining)`
             )}
           </button>
+        )}
+
+        {/* URL-based pagination — used on browse/category pages */}
+        {!onLoadMore && totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2">
+            <button
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={currentPage <= 1}
+              className="flex items-center gap-1 px-4 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:border-primary hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Prev
+            </button>
+            <span className="text-sm text-gray-500 px-3">
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={currentPage >= totalPages}
+              className="flex items-center gap-1 px-4 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:border-primary hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            >
+              Next
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         )}
       </div>
     </div>

@@ -31,13 +31,10 @@ async function fetchListings(params: SearchParams) {
   let query = supabase
     .from('listings')
     .select(
-      `id, title, slug, price, is_negotiable, is_free,
+      `id, title, slug, seller_id, price, is_negotiable, is_free,
        photos, city, area, category, subcategory,
        condition, is_featured, featured_until,
-       views_count, published_at, created_at, whatsapp,
-       seller_profiles (
-         display_name, rating, subscription_tier
-       )`,
+       views_count, published_at, created_at, whatsapp`,
       { count: 'exact' }
     )
     .eq('status', 'active')
@@ -78,26 +75,24 @@ async function fetchListings(params: SearchParams) {
 
 async function fetchFeatured(params: SearchParams): Promise<ListingBrowse[]> {
   const supabase = await createClient()
-  const q = supabase
+  let q = supabase
     .from('listings')
     .select(
-      `id, title, slug, price, is_negotiable, is_free,
+      `id, title, slug, seller_id, price, is_negotiable, is_free,
        photos, city, area, category, subcategory,
        condition, is_featured, featured_until,
-       views_count, published_at, created_at, whatsapp,
-       seller_profiles ( display_name, rating, subscription_tier )`
+       views_count, published_at, created_at, whatsapp`
     )
     .eq('status', 'active')
     .eq('is_featured', true)
     .gt('featured_until', new Date().toISOString())
     .limit(6)
 
-  if (params.city) q.eq('city', params.city)
+  if (params.city) q = q.eq('city', params.city)
   const { data } = await q
   return (data ?? []) as unknown as ListingBrowse[]
 }
 
-// Server action for load-more (passed to client component as serialisable data)
 function toListing(r: ListingBrowse): ListingCardData {
   return {
     id: r.id,
@@ -117,13 +112,6 @@ function toListing(r: ListingBrowse): ListingCardData {
     published_at: r.published_at,
     created_at: r.created_at,
     whatsapp: r.whatsapp,
-    seller_profiles: r.seller_profiles
-      ? {
-          display_name: r.seller_profiles.display_name,
-          rating: r.seller_profiles.rating,
-          subscription_tier: r.seller_profiles.subscription_tier,
-        }
-      : null,
   }
 }
 

@@ -76,37 +76,49 @@ async function getListing(idOrSlug: string): Promise<ListingDetail | null> {
   // Support both /listing/[id] and /listing/[slug-id] patterns
   const id = idOrSlug.split('-').pop() ?? idOrSlug
 
-  const { data, error } = await supabase
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
     .from('listings')
     .select(`
-      id, title, slug, description, category, subcategory,
+      id, title, slug, seller_id, description, category, subcategory,
       condition, price, is_negotiable, is_free,
       photos, city, area, whatsapp, dynamic_fields,
       status, is_featured, featured_until,
-      views_count, published_at, created_at,
-      seller_profiles (
-        id, display_name, rating, review_count,
-        total_listings, member_since, subscription_tier,
-        response_rate,
-        users ( is_verified, whatsapp, avatar_url, name )
-      )
+      views_count, published_at, created_at
     `)
     .eq('id', id)
     .eq('status', 'active')
     .single()
 
   if (error || !data) return null
-  return data as unknown as ListingDetail
+
+  // Fetch seller profile separately — seller_profiles.user_id → users.id is a valid FK PostgREST can resolve,
+  // but listings.seller_id → seller_profiles has no direct FK so embedded join fails.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: sellerData } = await (supabase as any)
+    .from('seller_profiles')
+    .select(`
+      id, display_name, rating, review_count,
+      total_listings, member_since, subscription_tier,
+      response_rate,
+      users ( is_verified, whatsapp, avatar_url, name )
+    `)
+    .eq('user_id', data.seller_id)
+    .maybeSingle()
+
+  return {
+    ...(data as unknown as Omit<ListingDetail, 'seller_profiles'>),
+    seller_profiles: sellerData as ListingDetail['seller_profiles'] ?? null,
+  }
 }
 
 async function getRelated(category: string, city: string, excludeId: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from('listings')
-    .select(`id, title, slug, price, is_negotiable, is_free,
+    .select(`id, title, slug, seller_id, price, is_negotiable, is_free,
              photos, city, area, category, condition, is_featured,
-             views_count, published_at, created_at, whatsapp,
-             seller_profiles ( display_name, rating, subscription_tier )`)
+             views_count, published_at, created_at, whatsapp`)
     .eq('status', 'active')
     .eq('category', category)
     .eq('city', city)
@@ -116,14 +128,14 @@ async function getRelated(category: string, city: string, excludeId: string) {
   return (data ?? []) as unknown as ListingCardData[]
 }
 
+// sellerId here is users.id (listings.seller_id), not seller_profiles.id
 async function getMoreFromSeller(sellerId: string, excludeId: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from('listings')
-    .select(`id, title, slug, price, is_negotiable, is_free,
+    .select(`id, title, slug, seller_id, price, is_negotiable, is_free,
              photos, city, area, category, condition, is_featured,
-             views_count, published_at, created_at, whatsapp,
-             seller_profiles ( display_name, rating, subscription_tier )`)
+             views_count, published_at, created_at, whatsapp`)
     .eq('status', 'active')
     .eq('seller_id', sellerId)
     .neq('id', excludeId)
@@ -163,7 +175,7 @@ export default async function ListingDetailPage({
 
   const [similar, moreSeller] = await Promise.all([
     getRelated(listing.category, listing.city, listing.id),
-    seller ? getMoreFromSeller(seller.id, listing.id) : Promise.resolve([]),
+    getMoreFromSeller(listing.seller_id, listing.id),
   ])
 
   const phone = listing.whatsapp ?? seller?.users?.whatsapp ?? ''
