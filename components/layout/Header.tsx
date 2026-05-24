@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, X, Plus, User, ShoppingBag, Wrench, Building2 } from 'lucide-react'
+import { Menu, X, Plus, ShoppingBag, Wrench, Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import SmartSearchBar from '@/components/search/SmartSearchBar'
+import HeaderAuthSection from './HeaderAuthSection'
 
 const navLinks = [
   { label: 'Market', href: '/market', icon: ShoppingBag },
@@ -77,21 +78,7 @@ export default function Header() {
 
             {/* Right actions */}
             <div className="flex items-center gap-2 ml-auto lg:ml-0">
-              <Link
-                href="/dashboard/post"
-                className="hidden sm:inline-flex items-center gap-1.5 bg-accent text-white text-sm font-medium px-3 py-2 rounded-button hover:bg-accent/90 transition-colors touch-target"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="hidden lg:inline">Post Free</span>
-              </Link>
-
-              <Link
-                href="/login"
-                className="flex items-center gap-1.5 text-sm text-muted hover:text-dark transition-colors px-2 py-1.5"
-              >
-                <User className="h-4 w-4" />
-                <span className="hidden lg:block">Login</span>
-              </Link>
+              <HeaderAuthSection />
 
               {/* Hamburger */}
               <button

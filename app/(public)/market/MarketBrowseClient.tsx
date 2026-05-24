@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronDown, X } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import type { ListingCardData } from '@/components/listings/ListingCard'
@@ -50,12 +51,23 @@ export default function MarketBrowseClient({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [allCatsOpen, setAllCatsOpen] = useState(false)
 
+  const router = useRouter()
+  const urlSearchParams = useSearchParams()
+  const currentSort = urlSearchParams.get('sort') ?? 'newest'
+
+  const updateSort = (value: string) => {
+    const params = new URLSearchParams(urlSearchParams.toString())
+    params.set('sort', value)
+    params.delete('page')
+    router.push(`?${params.toString()}`, { scroll: false })
+  }
+
   const activeFilters = countActiveFilters(searchParams)
 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* ── Category navigation strip ──────────────────────────────── */}
-      <nav className="relative bg-white border-b border-gray-200 sticky top-14 z-30">
+      <nav className="bg-white border-b border-gray-200 sticky top-14 z-30">
         <div className="overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1 px-4 py-2 min-w-max">
             {/* All categories toggle */}
@@ -212,11 +224,15 @@ export default function MarketBrowseClient({
         >
           Filters {activeFilters > 0 && <span className="bg-primary text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">{activeFilters}</span>}
         </button>
-        <select className="flex-1 border border-gray-300 text-gray-700 font-semibold text-sm py-2.5 rounded-xl text-center">
-          <option>Sort ▾</option>
-          <option>Newest</option>
-          <option>Price ↑</option>
-          <option>Price ↓</option>
+        <select
+          value={currentSort}
+          onChange={(e) => updateSort(e.target.value)}
+          className="flex-1 border border-gray-300 text-gray-700 font-semibold text-sm py-2.5 rounded-xl text-center"
+        >
+          <option value="newest">Newest First</option>
+          <option value="price_low">Price: Low to High</option>
+          <option value="price_high">Price: High to Low</option>
+          <option value="most_viewed">Most Viewed</option>
         </select>
       </div>
       <div className="h-16 lg:hidden" />

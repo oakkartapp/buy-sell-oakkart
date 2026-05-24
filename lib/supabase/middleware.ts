@@ -32,7 +32,10 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
-  if (pathname.startsWith('/dashboard') && !user) {
+  const requiresAuth =
+    pathname.startsWith('/dashboard') || pathname.startsWith('/post')
+
+  if (requiresAuth && !user) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     url.searchParams.set('redirect', pathname)
@@ -43,6 +46,7 @@ export async function updateSession(request: NextRequest) {
     if (!user) {
       const url = request.nextUrl.clone()
       url.pathname = '/login'
+      url.searchParams.set('redirect', pathname)
       return NextResponse.redirect(url)
     }
     const { data: profileData } = await supabase
