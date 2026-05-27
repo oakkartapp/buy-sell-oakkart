@@ -129,6 +129,13 @@ export type Database = {
           review_count: number
           response_time: string | null
           is_verified: boolean
+          is_instant: boolean
+          total_bookings: number
+          whatsapp: string | null
+          phone: string | null
+          availability_text: string | null
+          warranty_text: string | null
+          business_hours: Record<string, string> | null
           subscription_tier: 'free' | 'basic' | 'pro'
           subscription_expires_at: string | null
           created_at: string
@@ -224,6 +231,7 @@ export type Database = {
           reviewer_id: string
           target_type: 'seller' | 'business' | 'service_provider'
           target_id: string
+          listing_id: string | null
           rating: number
           comment: string | null
           is_verified_transaction: boolean

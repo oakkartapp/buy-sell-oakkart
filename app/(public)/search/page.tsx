@@ -1,5 +1,7 @@
 import { Suspense } from 'react'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getModuleSettings } from '@/lib/settings/getModuleSettings'
 import type { Metadata } from 'next'
 import type { ListingCardData } from '@/components/listings/ListingCard'
 import ListingGrid, { ListingGridSkeleton } from '@/components/listings/ListingGrid'
@@ -64,7 +66,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const page = Math.max(1, parseInt(searchParams.page ?? '1'))
   const offset = (page - 1) * PAGE_SIZE
 
-  const supabase = await createClient()
+  const [supabase, modules] = await Promise.all([createClient(), getModuleSettings()])
+
+  // Redirect away from disabled section tabs
+  if (section === 'business' && !modules.business) {
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    redirect(params.size > 0 ? `/search?${params.toString()}` : '/search')
+  }
 
   const needsListings = section === 'all' || section === 'market'
 
@@ -167,6 +176,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           query={q}
           activeSection={section}
           counts={{ market: marketCount, services: servicesCount, business: businessCount }}
+          modules={modules}
         />
 
         <div className="flex gap-6">
