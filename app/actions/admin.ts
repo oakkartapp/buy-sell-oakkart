@@ -92,7 +92,51 @@ export async function banSeller(
       .in('status', ['active', 'pending'])
 
     revalidatePath('/admin/listings')
-    revalidatePath('/admin/sellers')
+    revalidatePath('/admin/trust')
+    revalidatePath('/admin/users')
+    revalidatePath('/admin')
+    return { success: true }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : 'Unknown error' }
+  }
+}
+
+export async function resolveReport(
+  reportId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const { supabase } = await verifyAdmin()
+
+    const { error } = await (supabase as any)
+      .from('reports')
+      .update({ status: 'resolved' })
+      .eq('id', reportId)
+
+    if (error) return { success: false, error: error.message }
+
+    revalidatePath('/admin/reports')
+    revalidatePath('/admin')
+    return { success: true }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : 'Unknown error' }
+  }
+}
+
+export async function dismissReport(
+  reportId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const { supabase } = await verifyAdmin()
+
+    const { error } = await (supabase as any)
+      .from('reports')
+      .update({ status: 'dismissed' })
+      .eq('id', reportId)
+
+    if (error) return { success: false, error: error.message }
+
+    revalidatePath('/admin/reports')
+    revalidatePath('/admin')
     return { success: true }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : 'Unknown error' }
