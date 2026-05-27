@@ -21,8 +21,11 @@ Website: oakkart.com | Stack: Next.js 14 + TypeScript + Supabase + Tailwind
 | Search page / SmartSearchBar  | `.claude/docs/pages-search.md`    |
 | Seller dashboard              | `.claude/docs/pages-dashboard.md` |
 | Business storefronts          | `.claude/docs/pages-business.md`  |
-| Services section              | `.claude/docs/pages-services.md`  |
+| Services / provider accounts  | `.claude/docs/pages-services.md`  |
+| Multi-profile system          | `.claude/docs/multi-profile.md`   |
 | Admin panel                   | `.claude/docs/pages-admin.md`     |
+| Feature toggles / site_settings | `.claude/docs/feature-toggles.md` |
+| Trust & Safety system         | `.claude/docs/trust-system.md`    |
 | Authentication / OTP login    | `.claude/docs/auth.md`            |
 | Payments / Razorpay           | `.claude/docs/payments.md`        |
 | SEO / metadata / sitemap      | `.claude/docs/seo.md`             |
@@ -146,6 +149,16 @@ lib/
 - [x] Week 2B: OTP login (/login) + Post listing form (/post) complete
 - [x] Week 2C: Seller Dashboard complete (layout, overview, listings, leads, profile, wishlist)
 - [x] Week 2D: Search page (/search, SmartSearchBar API, /post-requirement)
+- [x] Module 5: Trust & Safety system — lib/trust/, TrustBadges, ReportModal upgrade, SellerCard RLS fix, WhatsApp tracking, CommunityVerification, safety-tips page, migration 005
+- [x] Module 7: One Account Multiple Profiles + Provider Accounts + Section Separation
+  - Multi-profile DB flags (has_seller_profile, has_provider_profile, has_business_profile)
+  - activateProfile server actions, ProfileSwitcher, ?tab= dashboard routing
+  - Provider dashboard: setup, profile, packages CRUD
+  - Section-aware Header (border colors, CTA, placeholder per section)
+  - Section-scoped SmartSearchBar + suggestions API routing
+  - /register/provider + /list-your-business entry points
+  - migrations 007 (fix service_packages columns) + 008 (multi-profile flags, unique constraints)
+- [x] Feature Toggle System — site_settings table, getModuleSettings(), middleware protection, admin /admin/settings page, Header/Homepage/Footer/Search all module-aware (migration 009)
 - [ ] Week 3: Services + Business pages + Payments
 - [ ] Week 4: Admin panel, SEO polish, AdSense, launch prep
 

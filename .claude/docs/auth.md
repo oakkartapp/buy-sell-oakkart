@@ -83,18 +83,26 @@ const { data: existingUser } = await (supabase as any)
   .maybeSingle()
 
 if (!existingUser?.name) {
-  // New user — collect name + city + user_type (Step 3 of OTPLoginForm)
+  // New user — collect name + city (Step 3 of OTPLoginForm)
+  // user_type is ALWAYS 'buyer' at registration — additional profiles activated on demand
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await (supabase as any).from('users').upsert({
     id: user.id,
     phone: user.phone,
     name: formData.name,
     city: formData.city,
-    user_type: formData.userType,
+    user_type: 'buyer',   // always buyer — never collected from user
   })
-  // For seller/business — also upsert seller_profiles
+  // No profile rows created at registration
+  // Seller → activate via ProfileSwitcher or /register/provider
+  // Business → activate via /list-your-business
 }
 ```
+
+**One Account Multiple Profiles** — see `.claude/docs/multi-profile.md` for full details.
+Profiles activated via `lib/profiles/activateProfile.ts` server actions.
+`has_seller_profile`, `has_provider_profile`, `has_business_profile` flags on users table.
+Never use `user_type` for profile checks — only for admin gates.
 
 ---
 
@@ -104,9 +112,16 @@ if (!existingUser?.name) {
 // hooks/useAuth.ts — extended return shape
 import { useAuth } from '@/hooks/useAuth'
 
-const { user, profile, isLoggedIn, isSeller, isBusiness, isAdmin, loading, signOut } = useAuth()
+const {
+  user, profile, isLoggedIn, isSeller, isBusiness, isAdmin, loading, signOut,
+  isProvider,          // = profile?.has_provider_profile
+  hasSellerProfile,    // = profile?.has_seller_profile
+  hasProviderProfile,  // = profile?.has_provider_profile
+  hasBusinessProfile,  // = profile?.has_business_profile
+} = useAuth()
 
-// profile: { id, name, city, user_type, phone } | null
+// profile: { id, name, city, user_type, phone,
+//            has_seller_profile, has_provider_profile, has_business_profile } | null
 // Fetched from users table after auth state change
 ```
 
