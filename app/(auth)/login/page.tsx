@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Shield } from 'lucide-react'
-import OTPLoginForm from '@/components/auth/OTPLoginForm'
+import LoginCard from '@/components/auth/LoginCard'
 
 export const metadata: Metadata = {
   title: 'Login — Oakkart',
@@ -20,7 +20,7 @@ export default function LoginPage() {
       </Link>
 
       <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-8 w-full">
-        <OTPLoginForm />
+        <LoginCard />
       </div>
 
       <p className="text-sm text-gray-500 mt-6 text-center flex items-center gap-2">
