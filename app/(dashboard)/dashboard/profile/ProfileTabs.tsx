@@ -10,6 +10,8 @@ import { formatDate, formatMemberSince } from '@/lib/utils/formatDate'
 import { CITIES } from '@/lib/constants/cities'
 import Link from 'next/link'
 import { CheckCircle, XCircle } from 'lucide-react'
+import { CommunityVerification } from '@/components/trust/CommunityVerification'
+import UpgradeButton from '@/components/payments/UpgradeButton'
 
 interface UserProfile {
   id: string
@@ -20,6 +22,7 @@ interface UserProfile {
   user_type: string | null
   whatsapp: string | null
   avatar_url: string | null
+  is_community_member: boolean | null
 }
 
 interface SellerProfileData {
@@ -84,10 +87,15 @@ export default function ProfileTabs({ userProfile, sellerProfile, userId }: Prof
         .from('users')
         .update({ name, city, whatsapp })
         .eq('id', userId)
-      if (error) throw error
+
+      if (error) {
+        console.error('Supabase update error:', error)
+        throw error
+      }
       toast.success('Profile updated!')
       router.refresh()
-    } catch {
+    } catch (err: unknown) {
+      console.error('Profile save failed:', err)
       toast.error('Failed to save changes.')
     } finally {
       setSaving(false)
@@ -221,6 +229,12 @@ export default function ProfileTabs({ userProfile, sellerProfile, userId }: Prof
               <span className="text-xs text-gray-600">Same as login number</span>
             </label>
           </div>
+
+          <CommunityVerification
+            userId={userId}
+            isVerified={userProfile?.is_community_member ?? false}
+            city={userProfile?.city}
+          />
 
           <button
             onClick={handleSavePersonal}
@@ -373,28 +387,29 @@ export default function ProfileTabs({ userProfile, sellerProfile, userId }: Prof
             <div className="grid grid-cols-4 gap-0 p-4 bg-gray-50">
               <div />
               <div className="px-2">
-                <button
-                  onClick={() => toast('Payment coming soon!', { icon: '🔒' })}
-                  className="w-full border border-primary text-primary font-semibold text-xs py-2.5 rounded-xl hover:bg-primary/5 transition-colors"
-                >
-                  Current
-                </button>
+                <span className="block text-center border border-primary text-primary font-semibold text-xs py-2.5 rounded-xl opacity-50 cursor-not-allowed">
+                  Free
+                </span>
               </div>
               <div className="px-2">
-                <button
-                  onClick={() => toast('Payment coming soon!', { icon: '🔒' })}
-                  className="w-full bg-primary hover:bg-primary/90 text-white font-semibold text-xs py-2.5 rounded-xl transition-colors"
-                >
-                  Upgrade
-                </button>
+                <UpgradeButton
+                  plan="basic"
+                  profileType="seller"
+                  currentPlan={sellerProfile?.subscription_tier ?? 'free'}
+                  userName={userProfile?.name ?? ''}
+                  userPhone={userProfile?.whatsapp ?? userProfile?.phone ?? ''}
+                  subscriptionExpiresAt={sellerProfile?.subscription_expires_at}
+                />
               </div>
               <div className="px-2">
-                <button
-                  onClick={() => toast('Payment coming soon!', { icon: '🔒' })}
-                  className="w-full bg-primary hover:bg-primary/90 text-white font-semibold text-xs py-2.5 rounded-xl transition-colors"
-                >
-                  Upgrade
-                </button>
+                <UpgradeButton
+                  plan="pro"
+                  profileType="seller"
+                  currentPlan={sellerProfile?.subscription_tier ?? 'free'}
+                  userName={userProfile?.name ?? ''}
+                  userPhone={userProfile?.whatsapp ?? userProfile?.phone ?? ''}
+                  subscriptionExpiresAt={sellerProfile?.subscription_expires_at}
+                />
               </div>
             </div>
           </div>

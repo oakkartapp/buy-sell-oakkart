@@ -1,8 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import type { User as SupabaseUser } from '@supabase/supabase-js'
+
+interface AuthUser {
+  id: string
+  email?: string
+}
 
 interface UserProfile {
   id: string
@@ -10,54 +14,92 @@ interface UserProfile {
   city: string | null
   user_type: string | null
   phone: string | null
+  avatar_url: string | null
+  has_seller_profile: boolean
+  has_provider_profile: boolean
+  has_business_profile: boolean
 }
 
 interface UseAuthReturn {
-  user: SupabaseUser | null
+  user: AuthUser | null
   profile: UserProfile | null
   isLoggedIn: boolean
   isSeller: boolean
   isBusiness: boolean
   isAdmin: boolean
+  isProvider: boolean
+  hasSellerProfile: boolean
+  hasProviderProfile: boolean
+  hasBusinessProfile: boolean
   loading: boolean
   signOut: () => Promise<void>
 }
 
+interface MeResponse {
+  user: AuthUser | null
+  profile: { name: string | null; avatar_url: string | null; user_type: string | null } | null
+}
+
 export function useAuth(): UseAuthReturn {
-  const [user, setUser] = useState<SupabaseUser | null>(null)
+  const [user, setUser] = useState<AuthUser | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
-  const supabase = useMemo(() => createClient(), [])
-
-  const fetchProfile = async (userId: string) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (supabase as any)
-      .from('users')
-      .select('id, name, city, user_type, phone')
-      .eq('id', userId)
-      .maybeSingle()
-    setProfile((data as UserProfile) ?? null)
-  }
 
   useEffect(() => {
+    let mounted = true
+
+    const fetchMe = () =>
+      fetch('/api/auth/me', { cache: 'no-store' })
+        .then((r) => r.json() as Promise<MeResponse>)
+        .then(({ user: u, profile: p }) => {
+          if (!mounted) return
+          setUser(u)
+          setProfile(
+            u
+              ? {
+                  id: u.id,
+                  name: p?.name ?? null,
+                  city: null,
+                  user_type: p?.user_type ?? null,
+                  phone: null,
+                  avatar_url: p?.avatar_url ?? null,
+                  has_seller_profile: false,
+                  has_provider_profile: false,
+                  has_business_profile: false,
+                }
+              : null
+          )
+          setLoading(false)
+        })
+        .catch(() => {
+          if (mounted) setLoading(false)
+        })
+
+    fetchMe()
+
+    const supabase = createClient()
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      const authUser = session?.user ?? null
-      setUser(authUser)
-      if (authUser) {
-        await fetchProfile(authUser.id)
-      } else {
-        setProfile(null)
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (!mounted) return
+      if (
+        event === 'SIGNED_IN' ||
+        event === 'SIGNED_OUT' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED'
+      ) {
+        fetchMe()
       }
-      setLoading(false)
     })
 
-    return () => subscription.unsubscribe()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase.auth])
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   const signOut = async () => {
+    const supabase = createClient()
     await supabase.auth.signOut()
   }
 
@@ -68,6 +110,10 @@ export function useAuth(): UseAuthReturn {
     isSeller: profile?.user_type === 'seller',
     isBusiness: profile?.user_type === 'business',
     isAdmin: profile?.user_type === 'admin',
+    isProvider: profile?.has_provider_profile ?? false,
+    hasSellerProfile: profile?.has_seller_profile ?? false,
+    hasProviderProfile: profile?.has_provider_profile ?? false,
+    hasBusinessProfile: profile?.has_business_profile ?? false,
     loading,
     signOut,
   }

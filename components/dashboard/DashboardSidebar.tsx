@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { LayoutDashboard, Package, MessageSquare, Heart, User } from 'lucide-react'
+import { LayoutDashboard, Package, MessageSquare, Heart, User, Store, CreditCard, Wrench } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import Avatar from '@/components/ui/Avatar'
 import { useAuth } from '@/hooks/useAuth'
@@ -37,8 +37,10 @@ function calcProfileScore(
 
 export default function DashboardSidebar() {
   const pathname = usePathname()
-  const { user, profile } = useAuth()
+  const searchParams = useSearchParams()
+  const { user, profile, hasProviderProfile, hasSellerProfile, hasBusinessProfile } = useAuth()
   const supabase = useMemo(() => createClient(), [])
+  const activeTab = searchParams.get('tab') ?? null
 
   const [sellerProfile, setSellerProfile] = useState<SellerProfileData | null>(null)
   const [extraUser, setExtraUser] = useState<ExtraUserData | null>(null)
@@ -92,38 +94,48 @@ export default function DashboardSidebar() {
   const profileScore = calcProfileScore(profile, sellerProfile)
   const displayName = sellerProfile?.display_name || profile?.name || 'User'
 
-  const NAV_ITEMS = [
-    {
-      label: 'Overview',
-      href: '/dashboard',
-      icon: LayoutDashboard,
-      badge: undefined as number | undefined,
-    },
-    {
-      label: 'My Listings',
-      href: '/dashboard/listings',
-      icon: Package,
-      badge: pendingCount > 0 ? pendingCount : undefined,
-    },
-    {
-      label: 'Leads',
-      href: '/dashboard/leads',
-      icon: MessageSquare,
-      badge: unreadLeads > 0 ? unreadLeads : undefined,
-    },
-    {
-      label: 'Saved',
-      href: '/dashboard/wishlist',
-      icon: Heart,
-      badge: undefined as number | undefined,
-    },
-    {
-      label: 'Profile',
-      href: '/dashboard/profile',
-      icon: User,
-      badge: undefined as number | undefined,
-    },
-  ]
+  // Derive active section from URL tab param or has_* flags
+  const activeProfile =
+    activeTab === 'provider' && hasProviderProfile ? 'provider'
+    : activeTab === 'business' && hasBusinessProfile ? 'business'
+    : activeTab === 'seller' && hasSellerProfile ? 'seller'
+    : activeTab === 'buyer' ? 'buyer'
+    : hasProviderProfile ? 'provider'
+    : hasSellerProfile ? 'seller'
+    : hasBusinessProfile ? 'business'
+    : 'buyer'
+
+  type NavItem = { label: string; href: string; icon: React.ComponentType<{ className?: string }>; badge: number | undefined }
+
+  const NAV_ITEMS: NavItem[] = activeProfile === 'business'
+    ? [
+        { label: 'Overview', href: '/dashboard?tab=business', icon: LayoutDashboard, badge: undefined },
+        { label: 'My Profile', href: '/dashboard/profile', icon: Store, badge: undefined },
+        { label: 'Products', href: '/dashboard/products', icon: Package, badge: undefined },
+        { label: 'Enquiries', href: '/dashboard/leads', icon: MessageSquare, badge: unreadLeads > 0 ? unreadLeads : undefined },
+        { label: 'Subscription', href: '/dashboard/subscription', icon: CreditCard, badge: undefined },
+      ]
+    : activeProfile === 'provider'
+    ? [
+        { label: 'Overview', href: '/dashboard?tab=provider', icon: LayoutDashboard, badge: undefined },
+        { label: 'My Profile', href: '/dashboard/provider/profile', icon: Wrench, badge: undefined },
+        { label: 'Packages', href: '/dashboard/provider/packages', icon: Package, badge: undefined },
+        { label: 'Leads', href: '/dashboard/leads', icon: MessageSquare, badge: unreadLeads > 0 ? unreadLeads : undefined },
+        { label: 'Subscription', href: '/dashboard/subscription', icon: CreditCard, badge: undefined },
+      ]
+    : activeProfile === 'seller'
+    ? [
+        { label: 'Overview', href: '/dashboard?tab=seller', icon: LayoutDashboard, badge: undefined },
+        { label: 'My Listings', href: '/dashboard/listings', icon: Package, badge: pendingCount > 0 ? pendingCount : undefined },
+        { label: 'Leads', href: '/dashboard/leads', icon: MessageSquare, badge: unreadLeads > 0 ? unreadLeads : undefined },
+        { label: 'Saved', href: '/dashboard/wishlist', icon: Heart, badge: undefined },
+        { label: 'Profile', href: '/dashboard/profile', icon: User, badge: undefined },
+      ]
+    : [
+        { label: 'Overview', href: '/dashboard', icon: LayoutDashboard, badge: undefined },
+        { label: 'Saved', href: '/dashboard/wishlist', icon: Heart, badge: undefined },
+        { label: 'Profile', href: '/dashboard/profile', icon: User, badge: undefined },
+      ]
 
   return (
     <aside className="w-56 shrink-0 hidden lg:block">
@@ -154,13 +166,19 @@ export default function DashboardSidebar() {
         </div>
 
         {/* Nav links */}
-        {NAV_ITEMS.map((item) => (
+        {NAV_ITEMS.map((item) => {
+          const [hrefPath, hrefQuery] = item.href.split('?')
+          const hrefParams = new URLSearchParams(hrefQuery ?? '')
+          const isActive =
+            pathname === hrefPath &&
+            (!hrefQuery || searchParams.get('tab') === hrefParams.get('tab'))
+          return (
           <Link
             key={item.href}
             href={item.href}
             className={cn(
               'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150',
-              pathname === item.href
+              isActive
                 ? 'bg-primary/10 text-primary'
                 : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
             )}
@@ -168,7 +186,7 @@ export default function DashboardSidebar() {
             <item.icon
               className={cn(
                 'w-4 h-4 shrink-0',
-                pathname === item.href ? 'text-primary' : 'text-gray-400'
+                isActive ? 'text-primary' : 'text-gray-400'
               )}
             />
             {item.label}
@@ -178,10 +196,24 @@ export default function DashboardSidebar() {
               </span>
             )}
           </Link>
-        ))}
+          )
+        })}
 
-        {/* Upgrade CTA — free tier or no seller profile */}
-        {(!sellerProfile || sellerProfile.subscription_tier === 'free') && (
+        {/* Upgrade CTA */}
+        {activeProfile === 'business' ? (
+          <div className="mt-4 bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4">
+            <p className="font-semibold text-xs text-gray-900 mb-1">Business Pro</p>
+            <p className="text-xs text-gray-600 mb-3">
+              Verified badge + featured placement + unlimited products
+            </p>
+            <Link
+              href="/dashboard/subscription"
+              className="block w-full bg-primary hover:bg-primary/90 text-white text-xs font-semibold py-2 rounded-lg text-center transition-colors"
+            >
+              See Plans →
+            </Link>
+          </div>
+        ) : (activeProfile === 'seller' && (!sellerProfile || sellerProfile.subscription_tier === 'free')) && (
           <div className="mt-4 bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-4">
             <p className="font-semibold text-xs text-gray-900 mb-1">Upgrade to Pro</p>
             <p className="text-xs text-gray-600 mb-3">

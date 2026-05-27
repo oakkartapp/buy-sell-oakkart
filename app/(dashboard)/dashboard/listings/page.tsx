@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { Plus, Clock } from 'lucide-react'
+import { Plus, Clock, Zap } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import ListingsFilterTabs, { type FullListingData } from '@/components/dashboard/ListingsFilterTabs'
 import RenewAllButton from './RenewAllButton'
@@ -15,14 +15,26 @@ export default async function MyListingsPage() {
 
   if (!user) redirect('/login?redirect=/dashboard/listings')
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (supabase as any)
-    .from('listings')
-    .select(
-      'id, title, slug, photos, price, is_free, category, city, area, status, views_count, published_at, created_at, featured_until'
-    )
-    .eq('seller_id', user.id)
-    .order('created_at', { ascending: false })
+  const [listingsRes, userRes] = await Promise.all([
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabase as any)
+      .from('listings')
+      .select(
+        'id, title, slug, photos, price, is_free, category, city, area, status, views_count, contact_count, published_at, created_at, featured_until'
+      )
+      .eq('seller_id', user.id)
+      .order('created_at', { ascending: false }),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabase as any)
+      .from('users')
+      .select('name, whatsapp, phone')
+      .eq('id', user.id)
+      .single(),
+  ])
+  // Keep existing variable name to minimise diff
+  const { data } = listingsRes
+  const userName: string = userRes.data?.name ?? ''
+  const userPhone: string = userRes.data?.whatsapp ?? userRes.data?.phone ?? ''
 
   const allListings = (data ?? []) as FullListingData[]
 
@@ -51,6 +63,25 @@ export default async function MyListingsPage() {
         </Link>
       </div>
 
+      {/* Boost upsell banner */}
+      {allListings.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Zap className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="font-semibold text-sm text-amber-900">Get more responses</p>
+              <p className="text-xs text-amber-700 mt-0.5">Boost your listing from ₹99 — reach 10× more buyers</p>
+            </div>
+          </div>
+          <Link
+            href="/pricing"
+            className="shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors whitespace-nowrap"
+          >
+            Boost Now →
+          </Link>
+        </div>
+      )}
+
       {/* Expiry warning */}
       {expiringListings.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5 flex items-center justify-between gap-4">
@@ -66,7 +97,7 @@ export default async function MyListingsPage() {
       )}
 
       {/* Filter tabs + listing table */}
-      <ListingsFilterTabs listings={allListings} />
+      <ListingsFilterTabs listings={allListings} userName={userName} userPhone={userPhone} />
     </div>
   )
 }
