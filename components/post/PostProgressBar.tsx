@@ -1,13 +1,13 @@
 import { cn } from '@/lib/utils/cn'
 
-const STEP_LABELS = ['Category', 'Details', 'Photos', 'Location']
+const STEP_LABELS = ['Ad Details', 'Location & Post']
 
 interface PostProgressBarProps {
   currentStep: number
   totalSteps?: number
 }
 
-export default function PostProgressBar({ currentStep, totalSteps = 4 }: PostProgressBarProps) {
+export default function PostProgressBar({ currentStep, totalSteps = 2 }: PostProgressBarProps) {
   return (
     <div className="mb-8">
       <div className="flex justify-between mb-2">

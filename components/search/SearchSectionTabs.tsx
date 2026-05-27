@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { LayoutGrid, ShoppingBag, Wrench, Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import type { ModuleSettings } from '@/lib/settings/getModuleSettings'
 
 interface SectionCounts {
   market: number
@@ -12,32 +13,37 @@ interface SearchSectionTabsProps {
   query: string
   activeSection: string
   counts: SectionCounts
+  modules?: ModuleSettings
 }
 
-const TABS = [
+const ALL_TABS = [
   {
     value: 'all',
     label: 'All Results',
     icon: LayoutGrid,
     activeClass: 'border-primary text-primary',
+    moduleKey: null,
   },
   {
     value: 'market',
     label: 'Market',
     icon: ShoppingBag,
     activeClass: 'border-amber-500 text-amber-600',
+    moduleKey: 'market' as keyof ModuleSettings,
   },
   {
     value: 'services',
     label: 'Services',
     icon: Wrench,
     activeClass: 'border-indigo-500 text-indigo-600',
+    moduleKey: 'services' as keyof ModuleSettings,
   },
   {
     value: 'business',
     label: 'Business',
     icon: Building2,
     activeClass: 'border-teal-500 text-teal-600',
+    moduleKey: 'business' as keyof ModuleSettings,
   },
 ]
 
@@ -50,9 +56,21 @@ export default function SearchSectionTabs({
   query,
   activeSection,
   counts,
+  modules,
 }: SearchSectionTabsProps) {
+  const TABS = ALL_TABS.filter((tab) => {
+    if (tab.moduleKey === null) return true
+    return modules?.[tab.moduleKey] !== false
+  })
+
   const tabCount = (value: string) => {
-    if (value === 'all') return counts.market + counts.services + counts.business
+    if (value === 'all') {
+      return (
+        (modules?.market !== false ? counts.market : 0) +
+        (modules?.services !== false ? counts.services : 0) +
+        (modules?.business !== false ? counts.business : 0)
+      )
+    }
     return counts[value as keyof SectionCounts] ?? 0
   }
 

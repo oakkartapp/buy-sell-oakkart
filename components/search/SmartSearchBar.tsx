@@ -48,6 +48,8 @@ interface SuggestionsData {
 
 interface SmartSearchBarProps {
   className?: string
+  section?: 'home' | 'market' | 'services' | 'business'
+  placeholder?: string
 }
 
 function SectionIcon({
@@ -78,7 +80,7 @@ function highlightMatch(text: string, query: string): React.ReactNode {
   )
 }
 
-export default function SmartSearchBar({ className }: SmartSearchBarProps) {
+export default function SmartSearchBar({ className, section = 'home', placeholder }: SmartSearchBarProps) {
   const [query, setQuery] = useState('')
   const [showDropdown, setShowDropdown] = useState(false)
   const [cityOpen, setCityOpen] = useState(false)
@@ -94,7 +96,7 @@ export default function SmartSearchBar({ className }: SmartSearchBarProps) {
         setLoading(true)
         try {
           const res = await fetch(
-            `/api/search/suggestions?q=${encodeURIComponent(q)}&limit=8`
+            `/api/search/suggestions?q=${encodeURIComponent(q)}&limit=8&section=${section}`
           )
           if (res.ok) {
             const data = await res.json()
@@ -113,21 +115,28 @@ export default function SmartSearchBar({ className }: SmartSearchBarProps) {
     debouncedFetch(query)
   }, [query, debouncedFetch])
 
+  const getSectionBase = () => {
+    if (section === 'market') return '/market'
+    if (section === 'services') return '/services'
+    if (section === 'business') return '/business'
+    return '/search'
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!query.trim()) return
     setShowDropdown(false)
-    router.push(
-      `/search?q=${encodeURIComponent(query.trim())}&city=${encodeURIComponent(selectedCity)}`
-    )
+    const base = getSectionBase()
+    const cityParam = section !== 'business' ? `&city=${encodeURIComponent(selectedCity)}` : ''
+    router.push(`${base}?q=${encodeURIComponent(query.trim())}${cityParam}`)
   }
 
   const handleTrendingClick = (q: string) => {
     setQuery(q)
     setShowDropdown(false)
-    router.push(
-      `/search?q=${encodeURIComponent(q)}&city=${encodeURIComponent(selectedCity)}`
-    )
+    const base = getSectionBase()
+    const cityParam = section !== 'business' ? `&city=${encodeURIComponent(selectedCity)}` : ''
+    router.push(`${base}?q=${encodeURIComponent(q)}${cityParam}`)
   }
 
   useEffect(() => {
@@ -235,7 +244,7 @@ export default function SmartSearchBar({ className }: SmartSearchBarProps) {
         <input
           type="text"
           value={query}
-          placeholder="Search items, services, businesses..."
+          placeholder={placeholder ?? 'Search items, services, businesses...'}
           className="flex-1 px-3 font-body text-sm text-dark placeholder:text-gray-400 focus:outline-none bg-transparent min-w-0"
           onFocus={() => setShowDropdown(true)}
           onChange={(e) => setQuery(e.target.value)}
@@ -393,7 +402,9 @@ export default function SmartSearchBar({ className }: SmartSearchBarProps) {
                 type="button"
                 onClick={() => {
                   setShowDropdown(false)
-                  router.push(`/search?q=${encodeURIComponent(query.trim())}`)
+                  const base = getSectionBase()
+                  const cityParam = section !== 'business' ? `&city=${encodeURIComponent(selectedCity)}` : ''
+                  router.push(`${base}?q=${encodeURIComponent(query.trim())}${cityParam}`)
                 }}
                 className="flex items-center gap-2 text-sm text-primary font-semibold hover:underline"
               >

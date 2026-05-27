@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/server'
+import { getModuleSettings } from '@/lib/settings/getModuleSettings'
 import type { ListingCardData } from '@/components/listings/ListingCard'
 import Header from '@/components/layout/Header'
 import HeroBanner from '@/components/home/HeroBanner'
@@ -47,7 +48,11 @@ const websiteStructuredData = {
 }
 
 export default async function HomePage() {
-  const supabase = await createClient()
+  const [supabase, modules] = await Promise.all([
+    createClient(),
+    getModuleSettings(),
+  ])
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data } = await (supabase as any)
     .from('listings')
@@ -67,32 +72,40 @@ export default async function HomePage() {
       <StructuredData data={websiteStructuredData} />
       <Header />
       <main>
-        {/* 1 — Hero banner: white bg, h1 + banner placeholder + 4 section cards */}
-        <HeroBanner />
+        {/* 1 — Hero banner */}
+        <HeroBanner modules={modules} />
 
-        {/* 2 — Market section: white bg, amber accents */}
+        {/* 2 — Market section */}
         <SectionDivider />
         <MarketSection listings={freshListings} />
 
-        {/* 3 — Services section: #F8F9FA bg, indigo accents */}
-        <SectionDivider />
-        <ServicesSection />
+        {/* 3 — Services section (conditional) */}
+        {modules.services && (
+          <>
+            <SectionDivider />
+            <ServicesSection />
+          </>
+        )}
 
-        {/* 4 — Business section: white bg, teal accents */}
-        <SectionDivider />
-        <BusinessSection />
+        {/* 4 — Business section (conditional) */}
+        {modules.business && (
+          <>
+            <SectionDivider />
+            <BusinessSection />
+          </>
+        )}
 
-        {/* 5 — Stats bar: #F8F9FA bg, light theme */}
+        {/* 5 — Stats bar */}
         <SectionDivider />
         <StatsBar />
 
-        {/* 6 — Seller CTA: white bg, light theme */}
+        {/* 6 — Seller CTA */}
         <SellerCTA />
 
-        {/* 7 — City selector: white bg */}
+        {/* 7 — City selector */}
         <CitySelector />
       </main>
-      <FooterSection />
+      <FooterSection modules={modules} />
     </>
   )
 }

@@ -10,6 +10,7 @@ import {
   Twitter,
   Youtube,
 } from 'lucide-react'
+import type { ModuleSettings } from '@/lib/settings/getModuleSettings'
 
 // ── Reviews ────────────────────────────────────────────────────────────────
 
@@ -137,7 +138,20 @@ const LEGAL_LINKS = [
 
 // ── Component ──────────────────────────────────────────────────────────────
 
-export default function FooterSection() {
+interface FooterSectionProps {
+  modules?: ModuleSettings
+}
+
+export default function FooterSection({ modules }: FooterSectionProps) {
+  const visibleFooterCols = FOOTER_COLS.filter((col) => {
+    if (col.heading === 'Oakkart Business') return modules?.business !== false
+    return true
+  })
+
+  const visibleCompanyLinks = COMPANY_LINKS.filter((link) => {
+    if (link.href === '/list-your-business') return modules?.business !== false
+    return true
+  })
   return (
     <>
       {/* ── SECTION 1: Reviews ─────────────────────────────────────────── */}
@@ -261,8 +275,8 @@ export default function FooterSection() {
               </div>
             </div>
 
-            {/* Cols 2–4 — Link columns */}
-            {FOOTER_COLS.map((col) => (
+            {/* Cols 2–4 — Link columns (business filtered by modules) */}
+            {visibleFooterCols.map((col) => (
               <div key={col.heading}>
                 <p className="text-white font-semibold text-sm mb-3">{col.heading}</p>
                 <ul className="space-y-2">
@@ -288,7 +302,7 @@ export default function FooterSection() {
             <div>
               <p className="text-white font-semibold text-sm mb-3">Company</p>
               <ul className="space-y-2">
-                {COMPANY_LINKS.map((link) => (
+                {visibleCompanyLinks.map((link) => (
                   <li key={link.label}>
                     <Link
                       href={link.href}

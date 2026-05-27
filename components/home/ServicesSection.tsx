@@ -1,126 +1,15 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
-import {
-  ArrowRight,
-  LayoutGrid,
-  Wind,
-  Droplets,
-  Zap,
-  Truck,
-  Sparkles,
-  Hammer,
-  Scissors,
-  GraduationCap,
-  Heart,
-  Activity,
-  Home,
-  Package,
-  Monitor,
-  BookOpen,
-  type LucideIcon,
-} from 'lucide-react'
-
-const CATEGORIES: { icon: LucideIcon; name: string; href: string }[] = [
-  { icon: Wind, name: 'AC Repair', href: '/services/ac-repair' },
-  { icon: Droplets, name: 'Plumber', href: '/services/plumber' },
-  { icon: Zap, name: 'Electrician', href: '/services/electrician' },
-  { icon: Truck, name: 'Packers', href: '/services/packers-movers' },
-  { icon: Sparkles, name: 'Cleaning', href: '/services/cleaning' },
-  { icon: Hammer, name: 'Carpenter', href: '/services/carpenter' },
-  { icon: Scissors, name: 'Salon', href: '/services/salon' },
-  { icon: GraduationCap, name: 'Tutor', href: '/services/tutor' },
-]
-
-interface ServiceItem {
-  name: string
-  icon: LucideIcon
-  href: string
-  from: string
-}
-
-interface ServiceGroup {
-  title: string
-  viewHref: string
-  services: ServiceItem[]
-}
-
-const SERVICE_GROUPS: ServiceGroup[] = [
-  {
-    title: 'Repairs & Home',
-    viewHref: '/services/home-services',
-    services: [
-      { name: 'AC Service', icon: Wind, href: '/services/ac-repair', from: '₹299' },
-      { name: 'Electrician', icon: Zap, href: '/services/electrician', from: '₹199' },
-      { name: 'Plumber', icon: Droplets, href: '/services/plumber', from: '₹149' },
-    ],
-  },
-  {
-    title: 'Beauty & Wellness',
-    viewHref: '/services/beauty-wellness',
-    services: [
-      { name: 'Salon at Home', icon: Scissors, href: '/services/salon', from: '₹349' },
-      { name: 'Spa & Massage', icon: Heart, href: '/services/spa', from: '₹499' },
-      { name: 'Yoga & Fitness', icon: Activity, href: '/services/yoga', from: '₹249' },
-    ],
-  },
-  {
-    title: 'Move & Relocate',
-    viewHref: '/services/move-relocate',
-    services: [
-      { name: 'Packers & Movers', icon: Truck, href: '/services/packers-movers', from: '₹2,999' },
-      { name: 'House Shifting', icon: Home, href: '/services/house-shifting', from: '₹1,499' },
-      { name: 'Storage', icon: Package, href: '/services/storage', from: '₹599/mo' },
-    ],
-  },
-  {
-    title: 'Education',
-    viewHref: '/services/education-tutoring',
-    services: [
-      { name: 'Home Tutor', icon: GraduationCap, href: '/services/tutor', from: '₹399/hr' },
-      { name: 'JEE / NEET', icon: BookOpen, href: '/services/jee-neet', from: '₹699/hr' },
-      { name: 'Computer Classes', icon: Monitor, href: '/services/computer', from: '₹299/hr' },
-    ],
-  },
-]
-
-function ServiceGroupCard({ group }: { group: ServiceGroup }) {
-  return (
-    <div className="bg-white rounded-xl border border-gray-300 overflow-hidden hover:shadow-md transition-all duration-200">
-      {/* Card header — title left, See all right */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-        <h3 className="font-bold text-sm text-gray-900">{group.title}</h3>
-        <Link
-          href={group.viewHref}
-          className="text-xs text-indigo-600 font-semibold hover:underline flex items-center gap-1"
-        >
-          See all <ArrowRight className="w-3 h-3" />
-        </Link>
-      </div>
-
-      {/* Service items — 3:2 thumbnail, compact cells */}
-      <div className="grid grid-cols-3 divide-x divide-gray-200">
-        {group.services.map((svc) => (
-          <Link
-            key={svc.name}
-            href={svc.href}
-            className="flex flex-col items-center px-2.5 pt-3 pb-2.5 hover:bg-gray-50 transition-colors group"
-          >
-            <div className="w-full aspect-[3/2] rounded-lg bg-gradient-to-br from-indigo-50 to-slate-100 flex items-center justify-center mb-2 group-hover:from-indigo-100 group-hover:to-indigo-50 transition-all overflow-hidden">
-              <svc.icon className="w-9 h-9 text-indigo-400 group-hover:text-indigo-600 transition-colors duration-200" />
-            </div>
-            <span className="text-xs text-gray-800 font-medium text-center leading-tight">
-              {svc.name}
-            </span>
-            <span className="text-[10px] text-gray-400 mt-0.5 font-normal">
-              from {svc.from}
-            </span>
-          </Link>
-        ))}
-      </div>
-    </div>
-  )
-}
+import { ArrowRight, LayoutGrid, ChevronDown, ChevronUp } from 'lucide-react'
+import { SERVICE_CATEGORIES, SERVICE_GROUPS } from '@/lib/constants/services'
 
 export default function ServicesSection() {
+  const [expanded, setExpanded] = useState(false)
+
+  const visibleGroups = expanded ? SERVICE_GROUPS : SERVICE_GROUPS.slice(0, 2)
+
   return (
     <section id="services-section" style={{ backgroundColor: '#F8F9FA' }} className="py-10 md:py-14">
       <div className="container-page">
@@ -149,15 +38,16 @@ export default function ServicesSection() {
 
         {/* ── Category icons row ───────────────────────────────────── */}
         <div className="flex gap-6 overflow-x-auto scrollbar-hide py-5">
-          {CATEGORIES.map((cat) => (
-            <Link key={cat.name} href={cat.href} className="flex-shrink-0 group">
+          {SERVICE_CATEGORIES.slice(0, 8).map((cat) => (
+            <Link key={cat.slug} href={`/services/${cat.slug}`} className="flex-shrink-0 group">
               <div className="flex flex-col items-center gap-2 min-w-fit">
                 <div className="w-14 h-14 rounded-full bg-gray-100 border border-gray-300 group-hover:bg-indigo-50 group-hover:border-indigo-400 group-hover:scale-110 flex items-center justify-center transition-all duration-200">
                   <cat.icon className="w-6 h-6 text-gray-500 group-hover:text-indigo-600 transition-colors duration-200" />
                 </div>
                 <span className="text-xs text-gray-600 group-hover:text-gray-900 font-medium whitespace-nowrap transition-colors">
-                  {cat.name}
+                  {cat.label}
                 </span>
+                <span className="text-[10px] text-gray-400 -mt-1.5">{cat.time}</span>
               </div>
             </Link>
           ))}
@@ -173,22 +63,65 @@ export default function ServicesSection() {
           </Link>
         </div>
 
-        {/* ── Service group cards — 2×2 ─────────────────────────────── */}
+        {/* ── Service group cards ───────────────────────────────────── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {SERVICE_GROUPS.map((group) => (
-            <ServiceGroupCard key={group.title} group={group} />
-          ))}
+          {visibleGroups.map((group) => {
+            const groupCats = group.services
+              .map((slug) => SERVICE_CATEGORIES.find((c) => c.slug === slug))
+              .filter((c): c is NonNullable<typeof c> => c != null)
+              .slice(0, 2)
+
+            if (groupCats.length === 0) return null
+
+            return (
+              <div
+                key={group.title}
+                className="bg-white rounded-xl border border-gray-300 overflow-hidden hover:shadow-md transition-all duration-200"
+              >
+                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+                  <h3 className="font-bold text-sm text-gray-900">{group.title}</h3>
+                  <Link
+                    href={groupCats[0] ? `/services/${groupCats[0].slug}` : '/services'}
+                    className="text-xs text-indigo-600 font-semibold hover:underline flex items-center gap-1"
+                  >
+                    See all <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-2 divide-x divide-gray-200">
+                  {groupCats.map((cat) => (
+                    <Link
+                      key={cat.slug}
+                      href={`/services/${cat.slug}`}
+                      className="flex flex-col items-center px-2.5 pt-3 pb-2.5 hover:bg-gray-50 transition-colors group"
+                    >
+                      <div className="w-full aspect-[3/2] rounded-lg bg-gradient-to-br from-indigo-50 to-slate-100 flex items-center justify-center mb-2 group-hover:from-indigo-100 group-hover:to-indigo-50 transition-all overflow-hidden">
+                        <cat.icon className="w-9 h-9 text-indigo-400 group-hover:text-indigo-600 transition-colors duration-200" />
+                      </div>
+                      <span className="text-xs text-gray-800 font-medium text-center leading-tight">
+                        {cat.label}
+                      </span>
+                      <span className="text-[10px] text-gray-400 mt-0.5 font-normal">{cat.time}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
         </div>
 
         {/* ── Section CTA ───────────────────────────────────────────── */}
         <div className="mt-8 text-center">
-          <Link
-            href="/services"
+          <button
+            onClick={() => setExpanded((v) => !v)}
             className="inline-flex items-center gap-2 border border-indigo-300 text-indigo-700 bg-white hover:bg-indigo-50 font-semibold text-sm px-8 py-3 rounded-xl transition-all duration-200"
           >
-            Find Services Near You
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+            {expanded ? (
+              <>Show Less <ChevronUp className="w-4 h-4" /></>
+            ) : (
+              <>Find Services Near You <ChevronDown className="w-4 h-4" /></>
+            )}
+          </button>
         </div>
 
       </div>

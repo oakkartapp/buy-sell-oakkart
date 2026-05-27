@@ -13,6 +13,7 @@ import {
   Plus,
   type LucideIcon,
 } from 'lucide-react'
+import type { ModuleSettings } from '@/lib/settings/getModuleSettings'
 
 const CITIES = ['Mumbai', 'Delhi', 'Bangalore', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata', 'Ahmedabad']
 
@@ -86,11 +87,20 @@ const CARDS: CardDef[] = [
 
 const BANNER_BG = 'linear-gradient(135deg, #1A6B3C 0%, #2d8a54 50%, #0f4a28 100%)'
 
-export default function HeroBanner() {
+interface HeroBannerProps {
+  modules?: ModuleSettings
+}
+
+export default function HeroBanner({ modules }: HeroBannerProps) {
   const [city, setCity] = useState('Mumbai')
   const [cityOpen, setCityOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [hovered, setHovered] = useState<CardId | null>(null)
+
+  const visibleCards = CARDS.filter((card) => {
+    if (card.id === 'post') return true
+    return modules?.[card.id as keyof ModuleSettings] !== false
+  })
 
   const anyHovered = hovered !== null
 
@@ -238,8 +248,8 @@ export default function HeroBanner() {
             </div>
           </div>
 
-          {/* 4 expandable section cards */}
-          {CARDS.map((card) => {
+          {/* 4 expandable section cards (filtered by module settings) */}
+          {visibleCards.map((card) => {
             const isExpanded = hovered === card.id
             return (
               <Link
@@ -325,9 +335,9 @@ export default function HeroBanner() {
             </div>
           </div>
 
-          {/* Horizontal scroll section cards */}
+          {/* Horizontal scroll section cards (filtered by module settings) */}
           <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
-            {CARDS.map((card) => (
+            {visibleCards.map((card) => (
               <Link
                 key={card.id}
                 href={card.href}

@@ -32,6 +32,11 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
+  // OAuth callback must be publicly reachable — skip all auth checks
+  if (pathname.startsWith('/auth/callback')) {
+    return supabaseResponse
+  }
+
   const requiresAuth =
     pathname.startsWith('/dashboard') || pathname.startsWith('/post')
 

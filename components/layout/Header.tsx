@@ -3,21 +3,41 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, X, Plus, ShoppingBag, Wrench, Building2 } from 'lucide-react'
+import { Menu, X, ShoppingBag, Wrench, Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import SmartSearchBar from '@/components/search/SmartSearchBar'
-import HeaderAuthSection from './HeaderAuthSection'
+import AuthButton from './AuthButton'
+import type { ModuleSettings } from '@/lib/settings/getModuleSettings'
 
-const navLinks = [
-  { label: 'Market', href: '/market', icon: ShoppingBag },
-  { label: 'Services', href: '/services', icon: Wrench },
-  { label: 'Business', href: '/business', icon: Building2 },
+export type SectionType = 'home' | 'market' | 'services' | 'business'
+
+const ALL_NAV_LINKS = [
+  { label: 'Market', href: '/market', icon: ShoppingBag, moduleKey: 'market' as keyof ModuleSettings },
+  { label: 'Services', href: '/services', icon: Wrench, moduleKey: 'services' as keyof ModuleSettings },
+  { label: 'Business', href: '/business', icon: Building2, moduleKey: 'business' as keyof ModuleSettings },
 ]
+
+const DEFAULT_MODULES: ModuleSettings = { market: true, services: true, business: false }
+
+const SECTION_PLACEHOLDERS: Record<SectionType, string> = {
+  home: 'Search items, services, businesses...',
+  market: 'Search second-hand items in Mumbai...',
+  services: 'Search plumber, AC repair, salon...',
+  business: 'Search suppliers & manufacturers...',
+}
+
+const SECTION_BORDER: Record<SectionType, string> = {
+  home: 'border-b border-gray-100',
+  market: 'border-b-2 border-amber-400',
+  services: 'border-b-2 border-indigo-400',
+  business: 'border-b-2 border-teal-400',
+}
 
 export default function Header() {
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [modules, setModules] = useState<ModuleSettings>(DEFAULT_MODULES)
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 8)
@@ -29,12 +49,27 @@ export default function Header() {
     setMobileOpen(false)
   }, [pathname])
 
+  useEffect(() => {
+    fetch('/api/settings/modules')
+      .then((r) => r.json())
+      .then((data: ModuleSettings) => setModules(data))
+      .catch(() => {})
+  }, [])
+
+  const navLinks = ALL_NAV_LINKS.filter((link) => modules[link.moduleKey])
+
+  const section: SectionType =
+    pathname.startsWith('/services') ? 'services'
+    : pathname.startsWith('/business') ? 'business'
+    : pathname.startsWith('/market') || pathname.startsWith('/listing') ? 'market'
+    : 'home'
+
   return (
     <>
       <header
         className={cn(
-          'sticky top-0 z-50 w-full bg-white/95 backdrop-blur-sm transition-shadow duration-200',
-          scrolled ? 'shadow-header' : 'border-b border-gray-100'
+          'sticky top-0 z-50 w-full bg-white/95 backdrop-blur-sm transition-all duration-200',
+          scrolled ? 'shadow-header' : SECTION_BORDER[section]
         )}
       >
         <div className="container-page">
@@ -55,7 +90,11 @@ export default function Header() {
 
             {/* Smart Search Bar — desktop */}
             <div className="hidden md:flex flex-1 max-w-2xl">
-              <SmartSearchBar className="w-full" />
+              <SmartSearchBar
+                className="w-full"
+                section={section}
+                placeholder={SECTION_PLACEHOLDERS[section]}
+              />
             </div>
 
             {/* Desktop Nav */}
@@ -78,7 +117,14 @@ export default function Header() {
 
             {/* Right actions */}
             <div className="flex items-center gap-2 ml-auto lg:ml-0">
-              <HeaderAuthSection />
+              <Link href="/post">
+                <button className="bg-accent hover:bg-accent/90 text-white font-semibold px-3 py-2 rounded-button text-sm flex items-center gap-1 transition-colors touch-target">
+                  <span className="text-base leading-none">+</span>
+                  <span className="hidden sm:inline">Post Free</span>
+                </button>
+              </Link>
+
+              <AuthButton />
 
               {/* Hamburger */}
               <button
@@ -97,7 +143,11 @@ export default function Header() {
 
           {/* Mobile search row */}
           <div className="md:hidden pb-2">
-            <SmartSearchBar className="w-full" />
+            <SmartSearchBar
+              className="w-full"
+              section={section}
+              placeholder={SECTION_PLACEHOLDERS[section]}
+            />
           </div>
         </div>
 
@@ -120,15 +170,6 @@ export default function Header() {
                   {label}
                 </Link>
               ))}
-              <div className="pt-2 border-t border-gray-100 mt-1">
-                <Link
-                  href="/dashboard/post"
-                  className="flex items-center justify-center gap-2 bg-accent text-white py-3 rounded-button font-medium text-sm"
-                >
-                  <Plus className="h-4 w-4" />
-                  Post Free Listing
-                </Link>
-              </div>
             </nav>
           </div>
         )}
