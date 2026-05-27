@@ -1,12 +1,15 @@
 'use client'
 
+import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { MapPin, Heart, MessageCircle, CheckCircle, ImageIcon } from 'lucide-react'
+import { MapPin, Heart, MessageCircle, CheckCircle, ImageIcon, Star } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { cn } from '@/lib/utils/cn'
 import { formatPrice } from '@/lib/utils/formatPrice'
 import { timeAgo } from '@/lib/utils/formatDate'
 import { buildListingWhatsAppUrl } from '@/lib/utils/buildWhatsAppUrl'
+import { createClient } from '@/lib/supabase/client'
 
 // Accepts both base Listing and enriched ListingBrowse (seller_profiles optional)
 export interface ListingCardData {
@@ -27,9 +30,12 @@ export interface ListingCardData {
   published_at: string | null
   created_at: string
   whatsapp?: string | null
+  seller_id?: string
   seller_profiles?: {
     display_name: string | null
     rating: number | null
+    review_count?: number
+    is_top_seller?: boolean
     subscription_tier?: 'free' | 'basic' | 'pro'
   } | null
 }
@@ -40,22 +46,14 @@ interface ListingCardProps {
   className?: string
 }
 
-const CONDITION_LABELS: Record<string, string> = {
-  new: 'New',
-  like_new: 'Like New',
-  good: 'Good',
-  fair: 'Fair',
-}
-
 export default function ListingCard({ listing, compact, className }: ListingCardProps) {
   const href = `/listing/${listing.slug || listing.id}`
   const photo = listing.photos?.[0] ?? null
   const photoCount = listing.photos?.length ?? 0
 
-  const waUrl =
-    listing.whatsapp
-      ? buildListingWhatsAppUrl(listing.whatsapp, listing.title)
-      : null
+  const waUrl = listing.whatsapp
+    ? buildListingWhatsAppUrl(listing.whatsapp, listing.title)
+    : null
 
   const seller = listing.seller_profiles
   const isPaidSeller = seller?.subscription_tier && seller.subscription_tier !== 'free'
@@ -63,6 +61,59 @@ export default function ListingCard({ listing, compact, className }: ListingCard
   const isFeaturedActive =
     listing.is_featured &&
     (!listing.featured_until || new Date(listing.featured_until) > new Date())
+
+  const [isSaved, setIsSaved] = useState(false)
+
+  const handleWhatsAppClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.stopPropagation()
+    // Fire and forget — never delay the WhatsApp window opening
+    try {
+      const supabase = createClient()
+      void (supabase as any).rpc('increment_whatsapp_clicks', { listing_id: listing.id })
+    } catch {
+      // Silent
+    }
+  }
+
+  const handleSave = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    const supabase = createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      toast('Login to save listings', { icon: '🔒' })
+      return
+    }
+
+    try {
+      if (isSaved) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error } = await (supabase as any)
+          .from('saved_listings')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('listing_id', listing.id)
+        if (error) throw error
+        setIsSaved(false)
+        toast.success('Removed from saved')
+      } else {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error } = await (supabase as any).from('saved_listings').insert({
+          user_id: user.id,
+          listing_id: listing.id,
+        })
+        if (error) throw error
+        setIsSaved(true)
+        toast.success('Saved to wishlist')
+      }
+    } catch {
+      toast.error('Failed to save. Try again.')
+    }
+  }
 
   return (
     <Link href={href} className={cn('group block', className)}>
@@ -112,11 +163,16 @@ export default function ListingCard({ listing, compact, className }: ListingCard
 
           {/* Save button — appears on hover */}
           <button
-            onClick={(e) => e.preventDefault()}
+            onClick={handleSave}
             aria-label="Save to wishlist"
             className="absolute top-2 right-2 w-7 h-7 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white transition-colors opacity-0 group-hover:opacity-100 z-10"
           >
-            <Heart className="w-3.5 h-3.5 text-gray-500" />
+            <Heart
+              className={cn(
+                'w-3.5 h-3.5 transition-colors',
+                isSaved ? 'fill-red-500 text-red-500' : 'text-gray-500'
+              )}
+            />
           </button>
 
           {/* WhatsApp hover bar */}
@@ -126,7 +182,7 @@ export default function ListingCard({ listing, compact, className }: ListingCard
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
+                onClick={handleWhatsAppClick}
                 className="flex items-center justify-center gap-1.5 bg-[#25D366] hover:bg-[#20BD5C] text-white text-xs font-semibold py-2.5 w-full transition-colors"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
@@ -170,16 +226,41 @@ export default function ListingCard({ listing, compact, className }: ListingCard
                 <span className="text-xs text-gray-400 shrink-0 ml-2">{displayDate}</span>
               </div>
 
-              {/* Verified + social proof */}
+              {/* Seller name + rating */}
               <div className="flex items-center justify-between mt-2">
-                {isPaidSeller ? (
-                  <span className="text-xs text-emerald-700 font-medium flex items-center gap-1">
-                    <CheckCircle className="w-3 h-3 text-emerald-500" />
-                    Verified
-                  </span>
-                ) : (
-                  <span className="text-xs text-gray-400 truncate">{listing.category}</span>
-                )}
+                <div className="flex flex-col min-w-0">
+                  {seller?.display_name && listing.seller_id ? (
+                    <Link
+                      href={`/seller/${listing.seller_id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-xs text-primary hover:underline font-medium truncate"
+                    >
+                      {seller.display_name}
+                    </Link>
+                  ) : (
+                    isPaidSeller ? (
+                      <span className="text-xs text-emerald-700 font-medium flex items-center gap-1">
+                        <CheckCircle className="w-3 h-3 text-emerald-500" />
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="text-xs text-gray-400 truncate">{listing.category}</span>
+                    )
+                  )}
+                  {(seller?.rating ?? 0) > 0 && (
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                      <span className="text-xs font-medium text-gray-700">
+                        {(seller!.rating as number).toFixed(1)}
+                      </span>
+                      {(seller?.review_count ?? 0) > 0 && (
+                        <span className="text-xs text-gray-400">
+                          ({seller!.review_count})
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
                 {listing.views_count > 20 && (
                   <span className="text-xs text-orange-500 font-medium flex items-center gap-1 shrink-0">
                     🔥 {listing.views_count}

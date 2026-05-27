@@ -6,6 +6,7 @@ import { MoreVertical, Edit, CheckCircle, Zap, RotateCcw, Share2, Trash2 } from 
 import toast from 'react-hot-toast'
 import { cn } from '@/lib/utils/cn'
 import Modal from '@/components/ui/Modal'
+import BoostModal from '@/components/payments/BoostModal'
 import { markAsSold, archiveListing, renewListing } from '@/app/actions/listings'
 
 export interface ListingActionData {
@@ -17,12 +18,19 @@ export interface ListingActionData {
 
 interface ListingActionsMenuProps {
   listing: ListingActionData
+  userName?: string
+  userPhone?: string
 }
 
-export default function ListingActionsMenu({ listing }: ListingActionsMenuProps) {
+export default function ListingActionsMenu({
+  listing,
+  userName = '',
+  userPhone = '',
+}: ListingActionsMenuProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [confirmModal, setConfirmModal] = useState<'sold' | 'delete' | null>(null)
+  const [boostOpen, setBoostOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -77,7 +85,7 @@ export default function ListingActionsMenu({ listing }: ListingActionsMenuProps)
 
   const handleBoost = () => {
     setOpen(false)
-    toast('Boost listing — coming soon!', { icon: '🚀' })
+    setBoostOpen(true)
   }
 
   const handleShare = () => {
@@ -163,7 +171,7 @@ export default function ListingActionsMenu({ listing }: ListingActionsMenuProps)
               className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
             >
               <Trash2 className="w-4 h-4" />
-              Delete
+              Archive
             </button>
           </div>
         </>
@@ -223,6 +231,16 @@ export default function ListingActionsMenu({ listing }: ListingActionsMenuProps)
           </button>
         </div>
       </Modal>
+
+      {/* Boost Modal */}
+      <BoostModal
+        open={boostOpen}
+        onClose={() => setBoostOpen(false)}
+        listingId={listing.id}
+        listingTitle={listing.title}
+        userName={userName}
+        userPhone={userPhone}
+      />
     </div>
   )
 }

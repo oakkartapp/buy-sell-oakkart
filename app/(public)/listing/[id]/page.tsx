@@ -3,7 +3,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { MapPin, Clock, Eye, MessageCircle, CheckCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
-import type { ListingDetail } from '@/lib/types'
+import type { ListingDetail, TrustScoreData } from '@/lib/types'
 import type { ListingCardData } from '@/components/listings/ListingCard'
 import { formatPrice } from '@/lib/utils/formatPrice'
 import { timeAgo } from '@/lib/utils/formatDate'
@@ -94,21 +94,30 @@ async function getListing(idOrSlug: string): Promise<ListingDetail | null> {
 
   // Fetch seller profile separately — seller_profiles.user_id → users.id is a valid FK PostgREST can resolve,
   // but listings.seller_id → seller_profiles has no direct FK so embedded join fails.
+  // RLS fix: read is_verified from seller_profiles column (not users join which RLS blocks publicly).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: sellerData } = await (supabase as any)
     .from('seller_profiles')
     .select(`
-      id, display_name, rating, review_count,
+      id, user_id, display_name, rating, review_count,
       total_listings, member_since, subscription_tier,
-      response_rate,
-      users ( is_verified, whatsapp, avatar_url, name )
+      response_rate, is_verified, is_community_verified, is_top_seller,
+      users ( whatsapp, avatar_url, name )
     `)
+    .eq('user_id', data.seller_id)
+    .maybeSingle()
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: trustData } = await (supabase as any)
+    .from('trust_scores')
+    .select('phone_verified, whatsapp_verified, community_verified, gst_verified, id_verified')
     .eq('user_id', data.seller_id)
     .maybeSingle()
 
   return {
     ...(data as unknown as Omit<ListingDetail, 'seller_profiles'>),
     seller_profiles: sellerData as ListingDetail['seller_profiles'] ?? null,
+    trust_scores: trustData ?? null,
   }
 }
 
@@ -172,6 +181,7 @@ export default async function ListingDetailPage({
   if (!listing) notFound()
 
   const seller = listing.seller_profiles
+  const trustData: TrustScoreData | null = listing.trust_scores ?? null
 
   const [similar, moreSeller] = await Promise.all([
     getRelated(listing.category, listing.city, listing.id),
@@ -215,10 +225,17 @@ export default async function ListingDetailPage({
     ],
   }
 
+  // Escape forward-slash sequences that can prematurely close a <script> tag in HTML
+  const safeJsonLd = (obj: unknown) =>
+    JSON.stringify(obj)
+      .replace(/</g, '\\u003c')
+      .replace(/>/g, '\\u003e')
+      .replace(/&/g, '\\u0026')
+
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productLD) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(productLD) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLD) }} />
       <ViewCountIncrementor listingId={listing.id} />
 
       <main className="max-w-7xl mx-auto px-4 py-6 pb-24 lg:pb-6">
@@ -291,7 +308,7 @@ export default async function ListingDetailPage({
             {/* Seller card — mobile (shows here instead of sidebar) */}
             {seller && (
               <div className="lg:hidden">
-                <SellerCard seller={seller} listingTitle={listing.title} />
+                <SellerCard seller={seller} listingTitle={listing.title} trust={trustData} />
               </div>
             )}
 
@@ -328,7 +345,7 @@ export default async function ListingDetailPage({
                     More from this Seller
                   </h2>
                   <Link
-                    href={seller ? `/seller/${seller.id}` : '/market'}
+                    href={seller ? `/seller/${seller.user_id ?? seller.id}` : '/market'}
                     className="text-sm text-primary font-medium hover:underline"
                   >
                     View All →
@@ -379,7 +396,7 @@ export default async function ListingDetailPage({
 
           {/* RIGHT sidebar — desktop only */}
           <div className="hidden lg:block lg:col-span-1">
-            {seller && <SellerCard seller={seller} listingTitle={listing.title} />}
+            {seller && <SellerCard seller={seller} listingTitle={listing.title} trust={trustData} />}
           </div>
         </div>
       </main>

@@ -16,9 +16,10 @@ interface StepLocationProps {
   onSubmit: (data: { city: string; area: string; pincode: string }) => Promise<void>
   onBack: () => void
   submitting: boolean
+  userName?: string
 }
 
-export default function StepLocation({ formData, onSubmit, onBack, submitting }: StepLocationProps) {
+export default function StepLocation({ formData, onSubmit, onBack, submitting, userName }: StepLocationProps) {
   const [tab, setTab] = useState<'manual' | 'detect'>('manual')
   const [city, setCity] = useState(formData.city || '')
   const [area, setArea] = useState(formData.area || '')
@@ -90,7 +91,17 @@ export default function StepLocation({ formData, onSubmit, onBack, submitting }:
     )
   }
 
-  const canSubmit = city && area && !submitting
+  const handleSubmitClick = () => {
+    if (!city) {
+      toast.error('Please select a city first')
+      return
+    }
+    if (!area) {
+      toast.error('Please select your area')
+      return
+    }
+    onSubmit({ city, area, pincode })
+  }
 
   return (
     <div>
@@ -194,35 +205,53 @@ export default function StepLocation({ formData, onSubmit, onBack, submitting }:
         </div>
       )}
 
-      {/* Listing preview */}
-      <div className="bg-gray-50 rounded-2xl p-4 mt-6 mb-6">
-        <h3 className="font-semibold text-sm text-gray-700 mb-3">Review Your Listing</h3>
-        <div className="flex gap-3">
-          {formData.photos[0] && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={formData.photos[0].preview}
-              alt="Cover"
-              className="w-16 h-16 rounded-xl object-cover shrink-0"
-            />
-          )}
-          <div className="min-w-0">
-            <p className="font-semibold text-sm text-gray-900 truncate">{formData.title}</p>
-            <p className="font-mono font-bold text-base text-primary mt-0.5">
-              {formData.is_free ? 'FREE' : formatPrice(formData.price)}
-            </p>
-            <p className="text-xs text-gray-500 mt-1 capitalize">
-              {formData.category} · {formData.condition}
-            </p>
+      {/* Review section */}
+      <div className="bg-gray-50 rounded-2xl p-4 mt-6 mb-6 space-y-4">
+        {/* Listing preview */}
+        <div>
+          <h3 className="font-semibold text-sm text-gray-700 mb-2">Your Ad</h3>
+          <div className="flex gap-3">
+            {formData.photos[0] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={formData.photos[0].preview}
+                alt="Cover"
+                className="w-14 h-14 rounded-xl object-cover shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="font-semibold text-sm text-gray-900 truncate">{formData.title}</p>
+              <p className="font-mono font-bold text-base text-primary mt-0.5">
+                {formData.is_free ? 'FREE' : formatPrice(formData.price)}
+              </p>
+              <p className="text-xs text-gray-500 mt-0.5 capitalize">
+                {formData.category} · {formData.condition}
+              </p>
+            </div>
           </div>
+        </div>
+        {/* Contact details */}
+        <div className="border-t border-gray-200 pt-3">
+          <h3 className="font-semibold text-sm text-gray-700 mb-2">Your Contact Details</h3>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-500">Name</span>
+              <span className="font-medium text-gray-900">{userName || 'Your registered name'}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-500">WhatsApp</span>
+              <span className="font-medium text-gray-900">Your registered number</span>
+            </div>
+          </div>
+          <p className="text-xs text-gray-400 mt-2">Buyers will contact you directly on WhatsApp</p>
         </div>
       </div>
 
       {/* Submit */}
       <button
         type="button"
-        onClick={() => onSubmit({ city, area, pincode })}
-        disabled={!canSubmit}
+        onClick={handleSubmitClick}
+        disabled={submitting}
         className="w-full bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl text-base transition-colors flex items-center justify-center gap-2 min-h-[44px]"
       >
         {submitting ? (
@@ -230,7 +259,7 @@ export default function StepLocation({ formData, onSubmit, onBack, submitting }:
             <Spinner size="sm" /> Submitting...
           </>
         ) : (
-          '🚀 Post Listing'
+          'Post Now →'
         )}
       </button>
 

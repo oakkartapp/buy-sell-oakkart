@@ -1,6 +1,7 @@
 'use client'
 
 import { useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { renewListing } from '@/app/actions/listings'
 
@@ -9,6 +10,7 @@ interface RenewAllButtonProps {
 }
 
 export default function RenewAllButton({ listingIds }: RenewAllButtonProps) {
+  const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   const handleRenewAll = () => {
@@ -18,6 +20,7 @@ export default function RenewAllButton({ listingIds }: RenewAllButtonProps) {
         toast.success(
           `${listingIds.length} listing${listingIds.length > 1 ? 's' : ''} submitted for renewal.`
         )
+        router.refresh()
       } catch {
         toast.error('Failed to renew some listings.')
       }
